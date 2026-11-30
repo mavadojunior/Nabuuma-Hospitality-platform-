@@ -123,16 +123,50 @@ function compare(left, right, path = '$') {
   differences.push(path);
 }
 
+// Constraint records are compared by their catalog identity, never array index.
+function constraintKey(value) {
+  return [value.schema_name, value.relation_name, value.constraint_name].join('.');
+}
+
+const sourceConstraints = new Map(source.constraints.map(value => [constraintKey(value), value]));
+const restoredConstraints = new Map(restored.constraints.map(value => [constraintKey(value), value]));
+const constraintDifferences = [];
+
+for (const key of [...new Set([...sourceConstraints.keys(), ...restoredConstraints.keys()])].sort()) {
+  const left = sourceConstraints.get(key);
+  const right = restoredConstraints.get(key);
+
+  if (!left || !right) {
+    constraintDifferences.push({ key, source: left ?? null, restored: right ?? null });
+    continue;
+  }
+
+  const fields = [];
+  for (const field of [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()) {
+    if (!Object.is(left[field], right[field])) fields.push(field);
+  }
+  if (fields.length) {
+    constraintDifferences.push({ key, fields, source: left, restored: right });
+  }
+}
+
+delete source.constraints;
+delete restored.constraints;
 compare(source, restored);
 
-if (differences.length > 0) {
-  for (const path of differences.slice(0, 40)) {
-    console.error('MANIFEST_DIFF=' + path);
+if (constraintDifferences.length > 0) {
+  differences.push('constraints.identity_or_definition');
+  console.error('CONSTRAINT_IDENTITY_DIFF_COUNT=' + constraintDifferences.length);
+  for (const difference of constraintDifferences.slice(0, 5)) {
+    console.error('CONSTRAINT_DIFF=' + JSON.stringify(difference));
   }
+}
+
+if (differences.length > 0) {
+  for (const path of differences.slice(0, 40)) console.error('MANIFEST_DIFF=' + path);
   console.error('BACKUP_RESTORE_DRILL=FAILED reason=restored_database_manifest_mismatch differences=' + differences.length);
   process.exit(1);
 }
-
 console.log('BACKUP_RESTORE_DRILL=VERIFIED manifest=identical schema=data-digests=ACLs=RLS=policies=triggers=functions=roles=memberships');
 NODE
 
