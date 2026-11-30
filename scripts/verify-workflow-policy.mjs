@@ -31,7 +31,7 @@ function validatePermissionBlock(file, lines, start, end, indent, scope) {
     const line = lines[index];
     if (line.trim() === '') continue;
     if (!line.startsWith(' '.repeat(indent))) break;
-    const permission = line.match(new RegExp('^' + ' '.repeat(indent) + '([a-zA-Z_]+):\\\\s*(none|read|write)\\\\s*$'));
+    const permission = line.match(new RegExp('^' + ' '.repeat(indent) + '([a-zA-Z_]+):\\s*(none|read|write)\\s*$'));
     if (!permission) {
       errors.push(file + ': unsupported ' + scope + ' permission entry at line ' + (index + 1));
       continue;
