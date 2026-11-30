@@ -89,6 +89,11 @@ MANIFEST_FILE="$restored_manifest" DATABASE_URL="$restore_url" \
 
 node --input-type=module - "$source_manifest" "$restored_manifest" <<'NODE'
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
+
+assert.equal(isDeepStrictEqual([2, 3], [2, 3]), true);
+assert.equal(isDeepStrictEqual([2, 3], [3, 2]), false);
 
 const source = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const restored = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
@@ -165,7 +170,7 @@ for (const key of [...new Set([...sourceConstraints.keys(), ...restoredConstrain
       right.constraint_type === 'c' &&
       left.check_expression === right.check_expression
     ) continue;
-    if (!Object.is(left[field], right[field])) fields.push(field);
+    if (!isDeepStrictEqual(left[field], right[field])) fields.push(field);
   }
   if (fields.length) {
     constraintDifferences.push({ key, fields, source: left, restored: right });
