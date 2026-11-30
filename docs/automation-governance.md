@@ -38,3 +38,16 @@ The policy verifier supplements, rather than replaces:
 ## Result semantics
 
 The policy verifier emits `AUTOMATION_POLICY=VERIFIED` only when every discovered workflow satisfies its checks. Any violation emits `AUTOMATION_POLICY=FAILED` and exits non-zero. A successful static policy check does not prove that a workflow has run successfully; GitHub Actions run results remain the execution evidence.
+
+## Disposable backup/restore drill
+
+The release gate also runs `scripts/verify-disposable-backup-roundtrip.sh` against its isolated PostgreSQL 18 service. The script:
+
+- Accepts only loopback PostgreSQL on port `55434` and source database `nabuuma_rls_test`.
+- Requires the explicit `NABUUMA_BACKUP_RESTORE_DRILL=YES` acknowledgement.
+- Creates a custom-format logical backup, validates the archive and SHA-256 checksum, and captures a source database-state manifest.
+- Restores into a newly generated database whose name begins `nabuuma_restore_drill_`.
+- Compares restored schema, data digests, ownership, RLS flags, policies, triggers, functions, ACLs, role contracts and role memberships against the source manifest.
+- Drops only the generated disposable restore database on exit. It does not drop, truncate or modify the source database.
+
+This drill proves restore fidelity within the same ephemeral CI PostgreSQL instance. It does not prove independent off-device backup retention, disaster recovery across hosts/regions, recovery-time objectives, or production restore readiness. Those remain separate operational exercises.
