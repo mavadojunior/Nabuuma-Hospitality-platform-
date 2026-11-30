@@ -45,7 +45,7 @@ cleanup() {
   status=$?
   if [[ "$target_created" == "1" ]]; then
     if ! psql "$SOURCE_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=target="$restore_name" >/dev/null <<'SQL'
-SELECT format('DROP DATABASE IF EXISTS %I', :'target') \gexec
+SELECT format('DROP DATABASE IF EXISTS %I', :'target') \\gexec
 SQL
     then
       echo "BACKUP_RESTORE_DRILL=FAILED reason=disposable_target_cleanup_failed target=$restore_name" >&2
@@ -77,7 +77,7 @@ MANIFEST_FILE="$source_manifest" DATABASE_URL="$SOURCE_DATABASE_URL" \
   node scripts/database-state-manifest.mjs >/dev/null
 
 psql "$SOURCE_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=target="$restore_name" <<'SQL'
-SELECT format('CREATE DATABASE %I', :'target') \gexec
+SELECT format('CREATE DATABASE %I', :'target') \\gexec
 SQL
 target_created=1
 
@@ -89,39 +89,50 @@ MANIFEST_FILE="$restored_manifest" DATABASE_URL="$restore_url" \
 
 node --input-type=module - "$source_manifest" "$restored_manifest" <<'NODE'
 import fs from 'node:fs';
+
 const source = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const restored = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+
 delete source.created_at;
 delete source.database;
 delete restored.created_at;
 delete restored.database;
-const differences = [];
-function compare(left, right, path = '
-NODE
 
-echo "BACKUP_RESTORE_DRILL=VERIFIED source=nabuuma_rls_test target=$restore_name archive_validation=PASS checksum=PASS restore=PASS manifest_comparison=PASS"
-) {
+const differences = [];
+
+function compare(left, right, path = '$') {
   if (Object.is(left, right)) return;
-  if (left && right && typeof left === 'object' && typeof right === 'object'
-      && !Array.isArray(left) && !Array.isArray(right)) {
-    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-    for (const key of [...keys].sort()) compare(left[key], right[key], path + '.' + key);
-    return;
-  }
+
   if (Array.isArray(left) && Array.isArray(right)) {
     if (left.length !== right.length) differences.push(path + '.length');
     const length = Math.min(left.length, right.length);
-    for (let index = 0; index < length; index += 1) compare(left[index], right[index], path + '[' + index + ']');
+    for (let index = 0; index < length; index += 1) {
+      compare(left[index], right[index], path + '[' + index + ']');
+    }
     return;
   }
+
+  if (left && right && typeof left === 'object' && typeof right === 'object') {
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+    for (const key of [...keys].sort()) {
+      compare(left[key], right[key], path + '.' + key);
+    }
+    return;
+  }
+
   differences.push(path);
 }
+
 compare(source, restored);
+
 if (differences.length > 0) {
-  for (const path of differences.slice(0, 40)) console.error('MANIFEST_DIFF=' + path);
+  for (const path of differences.slice(0, 40)) {
+    console.error('MANIFEST_DIFF=' + path);
+  }
   console.error('BACKUP_RESTORE_DRILL=FAILED reason=restored_database_manifest_mismatch differences=' + differences.length);
   process.exit(1);
 }
+
 console.log('BACKUP_RESTORE_DRILL=VERIFIED manifest=identical schema=data-digests=ACLs=RLS=policies=triggers=functions=roles=memberships');
 NODE
 
