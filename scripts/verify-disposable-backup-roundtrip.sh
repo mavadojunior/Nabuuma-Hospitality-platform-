@@ -123,9 +123,19 @@ function compare(left, right, path = '$') {
   differences.push(path);
 }
 
-// Constraint records are compared by their catalog identity, never array index.
+// Match inherited partition constraints through their parent constraint,
+// not through PostgreSQL-generated child names.
 function constraintKey(value) {
-  return [value.schema_name, value.relation_name, value.constraint_name].join('.');
+  const child = value.schema_name + '.' + value.relation_name;
+  if (value.parent_constraint_name) {
+    const parent = [
+      value.parent_constraint_schema,
+      value.parent_constraint_relation,
+      value.parent_constraint_name,
+    ].join('.');
+    return child + ' <- ' + parent;
+  }
+  return child + ' :: ' + value.constraint_name;
 }
 
 const sourceConstraints = new Map(source.constraints.map(value => [constraintKey(value), value]));
@@ -142,7 +152,19 @@ for (const key of [...new Set([...sourceConstraints.keys(), ...restoredConstrain
   }
 
   const fields = [];
-  for (const field of [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()) {
+  const fieldNames = [...new Set([...Object.keys(left), ...Object.keys(right)])].sort();
+  for (const field of fieldNames) {
+    // Child names are implementation-generated for inherited partition constraints.
+    if (field === 'constraint_name' && left.parent_constraint_name && right.parent_constraint_name) continue;
+    // Compare CHECK expressions through PostgreSQL's expression deparser. Keep
+    // the raw definition in the manifest for diagnostics, but don't fail solely
+    // on pg_get_constraintdef formatting when the deparsed expressions agree.
+    if (
+      field === 'definition' &&
+      left.constraint_type === 'c' &&
+      right.constraint_type === 'c' &&
+      left.check_expression === right.check_expression
+    ) continue;
     if (!Object.is(left[field], right[field])) fields.push(field);
   }
   if (fields.length) {
