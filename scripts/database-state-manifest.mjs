@@ -221,12 +221,50 @@ try {
           constraint_value.oid,
           true
         ) AS definition,
+        CASE
+          WHEN constraint_value.contype = 'c'
+          THEN pg_catalog.pg_get_expr(
+            constraint_value.conbin,
+            constraint_value.conrelid,
+            true
+          )
+          ELSE NULL
+        END AS check_expression,
         constraint_value.convalidated
           AS validated,
         constraint_value.condeferrable
           AS deferrable,
         constraint_value.condeferred
-          AS initially_deferred
+          AS initially_deferred,
+        constraint_value.conislocal
+          AS is_local,
+        constraint_value.coninhcount
+          AS inheritance_count,
+        constraint_value.connoinherit
+          AS no_inherit,
+        constraint_value.conkey
+          AS local_column_numbers,
+        constraint_value.confkey
+          AS referenced_column_numbers,
+        CASE
+          WHEN constraint_value.confrelid = 0
+          THEN NULL
+          ELSE referenced_namespace.nspname
+            || '.'
+            || referenced_relation.relname
+        END AS referenced_relation,
+        constraint_value.confupdtype
+          AS foreign_key_update_action,
+        constraint_value.confdeltype
+          AS foreign_key_delete_action,
+        constraint_value.confmatchtype
+          AS foreign_key_match_type,
+        parent_namespace.nspname
+          AS parent_constraint_schema,
+        parent_relation.relname
+          AS parent_constraint_relation,
+        parent_constraint.conname
+          AS parent_constraint_name
       FROM pg_catalog.pg_constraint
         AS constraint_value
       JOIN pg_catalog.pg_class
@@ -237,13 +275,33 @@ try {
         AS namespace
         ON namespace.oid =
            relation.relnamespace
+      LEFT JOIN pg_catalog.pg_class
+        AS referenced_relation
+        ON referenced_relation.oid =
+           constraint_value.confrelid
+      LEFT JOIN pg_catalog.pg_namespace
+        AS referenced_namespace
+        ON referenced_namespace.oid =
+           referenced_relation.relnamespace
+      LEFT JOIN pg_catalog.pg_constraint
+        AS parent_constraint
+        ON parent_constraint.oid =
+           constraint_value.conparentid
+      LEFT JOIN pg_catalog.pg_class
+        AS parent_relation
+        ON parent_relation.oid =
+           parent_constraint.conrelid
+      LEFT JOIN pg_catalog.pg_namespace
+        AS parent_namespace
+        ON parent_namespace.oid =
+           parent_relation.relnamespace
       WHERE namespace.nspname =
         'nabuuma'
       ORDER BY
         namespace.nspname,
         relation.relname,
         constraint_value.conname
-    `);
+    `)
 
   const indexes =
     await query(`
