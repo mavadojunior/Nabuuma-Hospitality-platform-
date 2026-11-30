@@ -10,7 +10,7 @@ umask 077
   exit 2
 }
 
-for command_name in pg_dump pg_restore createdb dropdb psql sha256sum node; do
+for command_name in pg_dump pg_restore psql sha256sum node; do
   command -v "$command_name" >/dev/null || {
     echo "BACKUP_RESTORE_DRILL=BLOCKED reason=missing_command command=$command_name" >&2
     exit 2
@@ -44,7 +44,9 @@ target_created=0
 cleanup() {
   status=$?
   if [[ "$target_created" == "1" ]]; then
-    dropdb --if-exists --maintenance-db="$SOURCE_DATABASE_URL" "$restore_name" >/dev/null || {
+    psql "$SOURCE_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=target="$restore_name" >/dev/null <<'SQL' || { 
+SELECT format('DROP DATABASE IF EXISTS %I', :'target') \\gexec
+SQL
       echo "BACKUP_RESTORE_DRILL=FAILED reason=disposable_target_cleanup_failed target=$restore_name" >&2
       status=1
     }
@@ -73,7 +75,9 @@ sha256sum --check "$archive.sha256"
 MANIFEST_FILE="$source_manifest" DATABASE_URL="$SOURCE_DATABASE_URL" \
   node scripts/database-state-manifest.mjs >/dev/null
 
-createdb --maintenance-db="$SOURCE_DATABASE_URL" "$restore_name"
+psql "$SOURCE_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=target="$restore_name" <<'SQL'
+SELECT format('CREATE DATABASE %I', :'target') \\gexec
+SQL
 target_created=1
 
 echo "Restoring into newly created disposable database: $restore_name"
