@@ -44,12 +44,13 @@ target_created=0
 cleanup() {
   status=$?
   if [[ "$target_created" == "1" ]]; then
-    psql "$SOURCE_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=target="$restore_name" >/dev/null <<'SQL' || { 
-SELECT format('DROP DATABASE IF EXISTS %I', :'target') \\gexec
+    if ! psql "$SOURCE_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=target="$restore_name" >/dev/null <<'SQL'
+SELECT format('DROP DATABASE IF EXISTS %I', :'target') \gexec
 SQL
+    then
       echo "BACKUP_RESTORE_DRILL=FAILED reason=disposable_target_cleanup_failed target=$restore_name" >&2
       status=1
-    }
+    fi
   fi
   rm -rf "$work_dir"
   exit "$status"
@@ -76,7 +77,7 @@ MANIFEST_FILE="$source_manifest" DATABASE_URL="$SOURCE_DATABASE_URL" \
   node scripts/database-state-manifest.mjs >/dev/null
 
 psql "$SOURCE_DATABASE_URL" -X -v ON_ERROR_STOP=1 --set=target="$restore_name" <<'SQL'
-SELECT format('CREATE DATABASE %I', :'target') \\gexec
+SELECT format('CREATE DATABASE %I', :'target') \gexec
 SQL
 target_created=1
 
