@@ -95,8 +95,31 @@ delete source.created_at;
 delete source.database;
 delete restored.created_at;
 delete restored.database;
-if (JSON.stringify(source) !== JSON.stringify(restored)) {
-  console.error('BACKUP_RESTORE_DRILL=FAILED reason=restored_database_manifest_mismatch');
+const differences = [];
+function compare(left, right, path = '
+NODE
+
+echo "BACKUP_RESTORE_DRILL=VERIFIED source=nabuuma_rls_test target=$restore_name archive_validation=PASS checksum=PASS restore=PASS manifest_comparison=PASS"
+) {
+  if (Object.is(left, right)) return;
+  if (left && right && typeof left === 'object' && typeof right === 'object'
+      && !Array.isArray(left) && !Array.isArray(right)) {
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+    for (const key of [...keys].sort()) compare(left[key], right[key], path + '.' + key);
+    return;
+  }
+  if (Array.isArray(left) && Array.isArray(right)) {
+    if (left.length !== right.length) differences.push(path + '.length');
+    const length = Math.min(left.length, right.length);
+    for (let index = 0; index < length; index += 1) compare(left[index], right[index], path + '[' + index + ']');
+    return;
+  }
+  differences.push(path);
+}
+compare(source, restored);
+if (differences.length > 0) {
+  for (const path of differences.slice(0, 40)) console.error('MANIFEST_DIFF=' + path);
+  console.error('BACKUP_RESTORE_DRILL=FAILED reason=restored_database_manifest_mismatch differences=' + differences.length);
   process.exit(1);
 }
 console.log('BACKUP_RESTORE_DRILL=VERIFIED manifest=identical schema=data-digests=ACLs=RLS=policies=triggers=functions=roles=memberships');
