@@ -13,27 +13,46 @@ if (workflowFiles.length === 0) {
 const errors = [];
 let pinnedActions = 0;
 
+function validatePermissionBlock(file, lines, start, end, indent, scope) {
+  const declaration = lines[start].trim();
+  if (declaration === 'permissions: {}') return;
+  if (declaration === 'permissions: read-all') return;
+  if (declaration === 'permissions: write-all') {
+    errors.push(file + ': ' + scope + ' uses prohibited write-all permissions');
+    return;
+  }
+  if (declaration !== 'permissions:') {
+    errors.push(file + ': unsupported ' + scope + ' permissions syntax at line ' + (start + 1));
+    return;
+  }
+
+  let entries = 0;
+  for (let index = start + 1; index < end; index += 1) {
+    const line = lines[index];
+    if (line.trim() === '') continue;
+    if (!line.startsWith(' '.repeat(indent))) break;
+    const permission = line.match(new RegExp('^' + ' '.repeat(indent) + '([a-zA-Z_]+):\\\\s*(none|read|write)\\\\s*$'));
+    if (!permission) {
+      errors.push(file + ': unsupported ' + scope + ' permission entry at line ' + (index + 1));
+      continue;
+    }
+    entries += 1;
+    if (scope === 'workflow-level' && permission[2] === 'write') {
+      errors.push(file + ': workflow-level write permission ' + permission[1] + ' is prohibited; grant write access only to the job that requires it');
+    }
+  }
+  if (entries === 0) errors.push(file + ': empty ' + scope + ' permissions mapping');
+}
+
 function validateWorkflow(file) {
   const source = readFileSync(join(workflowDirectory, file), 'utf8');
   const lines = source.split(/\r?\n/);
-  const topLevelPermissionsIndex = lines.findIndex((line) => /^permissions:\s*(?:\{\})?\s*$/.test(line));
+  const topLevelPermissionsIndex = lines.findIndex((line) => /^permissions:/.test(line));
 
   if (topLevelPermissionsIndex === -1) {
     errors.push(file + ': missing explicit workflow-level permissions');
-  } else if (!/^permissions:\s*\{\}\s*$/.test(lines[topLevelPermissionsIndex])) {
-    for (let index = topLevelPermissionsIndex + 1; index < lines.length; index += 1) {
-      const line = lines[index];
-      if (line.trim() === '') continue;
-      if (!/^\s+/.test(line)) break;
-      const permission = line.match(/^  ([a-zA-Z_]+):\s*(none|read|write)\s*$/);
-      if (!permission) {
-        errors.push(file + ': unsupported workflow-level permission syntax at line ' + (index + 1));
-        continue;
-      }
-      if (permission[2] === 'write') {
-        errors.push(file + ': workflow-level write permission ' + permission[1] + ' is prohibited; grant write access only to the job that requires it');
-      }
-    }
+  } else {
+    validatePermissionBlock(file, lines, topLevelPermissionsIndex, lines.length, 2, 'workflow-level');
   }
 
   if (/^\s*pull_request_target\s*:/m.test(source)) {
@@ -57,6 +76,13 @@ function validateWorkflow(file) {
       const block = lines.slice(start, end).join('\n');
       if (!/^\s+timeout-minutes:\s*[1-9][0-9]*\s*$/m.test(block)) {
         errors.push(file + ': job ' + jobName + ' has no positive timeout-minutes limit');
+      }
+
+      for (let index = start + 1; index < end; index += 1) {
+        if (/^    permissions:/.test(lines[index])) {
+          validatePermissionBlock(file, lines, index, end, 6, 'job ' + jobName);
+          break;
+        }
       }
     }
   }
