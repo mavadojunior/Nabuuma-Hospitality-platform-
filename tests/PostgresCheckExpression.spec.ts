@@ -71,7 +71,6 @@ describe("PostgreSQL CHECK expression canonicalization", () => {
       "utf8",
     );
 
-    expect(script).toContain("canonicalizePostgresCheckExpression(left.check_expression)");
-    expect(script).toContain("canonicalizePostgresCheckExpression(right.check_expression)");
+    expect(script).toContain("isEquivalentConstraintField(field, left, right)");
   });
 });

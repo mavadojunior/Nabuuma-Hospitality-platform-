@@ -92,8 +92,8 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import {
-  canonicalizePostgresCheckExpression,
-} from './scripts/postgres-check-expression.mjs';
+  isEquivalentConstraintField,
+} from './scripts/postgres-constraint-comparison.mjs';
 
 assert.equal(isDeepStrictEqual([2, 3], [2, 3]), true);
 assert.equal(isDeepStrictEqual([2, 3], [3, 2]), false);
@@ -164,18 +164,9 @@ for (const key of [...new Set([...sourceConstraints.keys(), ...restoredConstrain
   for (const field of fieldNames) {
     // Child names are implementation-generated for inherited partition constraints.
     if (field === 'constraint_name' && left.parent_constraint_name && right.parent_constraint_name) continue;
-    // Compare CHECK expressions through PostgreSQL's expression deparser. Keep
-    // the raw definition in the manifest for diagnostics, but don't fail solely
-    // on pg_get_constraintdef formatting when the deparsed expressions agree.
-    if (
-      field === 'definition' &&
-      left.constraint_type === 'c' &&
-      right.constraint_type === 'c' &&
-      typeof left.check_expression === 'string' &&
-      typeof right.check_expression === 'string' &&
-      canonicalizePostgresCheckExpression(left.check_expression) ===
-        canonicalizePostgresCheckExpression(right.check_expression)
-    ) continue;
+    // Apply only narrowly proven PostgreSQL catalog equivalences. All other
+    // constraint fields remain strict deep comparisons.
+    if (isEquivalentConstraintField(field, left, right)) continue;
     if (!isDeepStrictEqual(left[field], right[field])) fields.push(field);
   }
   if (fields.length) {
