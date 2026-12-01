@@ -75,5 +75,3 @@ describe("PostgreSQL CHECK expression canonicalization", () => {
     expect(script).toContain("canonicalizePostgresCheckExpression(right.check_expression)");
   });
 });
-
-[executed on device: localhost (a0278923-4794-40a0-a17e-a07689ba4e5a)]

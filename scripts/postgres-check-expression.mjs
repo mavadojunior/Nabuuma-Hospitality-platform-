@@ -162,4 +162,3 @@ export function canonicalizePostgresCheckExpression(expression) {
     ? output + expression.slice(copiedThrough)
     : expression;
 }
-

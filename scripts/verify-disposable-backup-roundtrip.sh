@@ -204,4 +204,3 @@ console.log('BACKUP_RESTORE_DRILL=VERIFIED manifest=identical schema=data-digest
 NODE
 
 echo "BACKUP_RESTORE_DRILL=VERIFIED source=nabuuma_rls_test target=$restore_name archive_validation=PASS checksum=PASS restore=PASS manifest_comparison=PASS"
-
