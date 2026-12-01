@@ -298,6 +298,12 @@ jobs:
       - name: Run release suite and enforce zero skips
         run: npm run test:release:zero-skip
 
+      - name: Verify disposable PostgreSQL backup and restore round-trip
+        env:
+          SOURCE_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55434/nabuuma_rls_test
+          NABUUMA_BACKUP_RESTORE_DRILL: "YES"
+        run: bash scripts/verify-disposable-backup-roundtrip.sh
+
   container:
     name: Production Container
     runs-on: ubuntu-latest
