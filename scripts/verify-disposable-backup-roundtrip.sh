@@ -91,6 +91,9 @@ node --input-type=module - "$source_manifest" "$restored_manifest" <<'NODE'
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
+import {
+  canonicalizePostgresCheckExpression,
+} from './scripts/postgres-check-expression.mjs';
 
 assert.equal(isDeepStrictEqual([2, 3], [2, 3]), true);
 assert.equal(isDeepStrictEqual([2, 3], [3, 2]), false);
@@ -168,7 +171,10 @@ for (const key of [...new Set([...sourceConstraints.keys(), ...restoredConstrain
       field === 'definition' &&
       left.constraint_type === 'c' &&
       right.constraint_type === 'c' &&
-      left.check_expression === right.check_expression
+      typeof left.check_expression === 'string' &&
+      typeof right.check_expression === 'string' &&
+      canonicalizePostgresCheckExpression(left.check_expression) ===
+        canonicalizePostgresCheckExpression(right.check_expression)
     ) continue;
     if (!isDeepStrictEqual(left[field], right[field])) fields.push(field);
   }
@@ -198,3 +204,4 @@ console.log('BACKUP_RESTORE_DRILL=VERIFIED manifest=identical schema=data-digest
 NODE
 
 echo "BACKUP_RESTORE_DRILL=VERIFIED source=nabuuma_rls_test target=$restore_name archive_validation=PASS checksum=PASS restore=PASS manifest_comparison=PASS"
+
