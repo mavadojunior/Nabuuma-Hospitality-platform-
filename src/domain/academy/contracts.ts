@@ -42,6 +42,16 @@ export type AcademyLessonProgressStatus =
   | "IN_PROGRESS"
   | "COMPLETED";
 
+export interface AcademyLessonProgressSummary {
+  readonly status: AcademyLessonProgressStatus;
+  readonly progressPercent: number;
+  readonly lastActivityAt: string;
+}
+
+export interface AcademyLessonWithProgress extends AcademyLesson {
+  readonly progress: AcademyLessonProgressSummary | null;
+}
+
 export interface AcademyLessonProgress {
   readonly id: UUID;
   readonly organisationId: UUID;
@@ -81,7 +91,7 @@ export interface AcademyRepository {
 
   listPublishedLessons(
     courseId: UUID,
-  ): Promise<AcademyLesson[]>;
+  ): Promise<AcademyLessonWithProgress[]>;
 
   getLessonProgress(
     enrolmentId: UUID,
