@@ -21,11 +21,22 @@ describe("authentication provider configuration", () => {
     const config = loadAuthenticationProviderConfig(auth0);
     expect(config.provider).toBe("AUTH0");
     expect(config.jwt).toEqual({
-      issuer: "https://dev-lhgi27ewkdcqtyek.us.auth0.com",
+      issuer: "https://dev-lhgi27ewkdcqtyek.us.auth0.com/",
       audience: "https://api.nabuuma.com",
       jwksUri: "https://dev-lhgi27ewkdcqtyek.us.auth0.com/.well-known/jwks.json",
-      algorithms: ["RS256", "ES256"],
+      algorithms: ["RS256"],
     });
+  });
+  it("keeps the Auth0 algorithm allowlist restricted to discovered RS256 signing keys", () => {
+    expect(loadAuthenticationProviderConfig(auth0).jwt.algorithms).toEqual(["RS256"]);
+  });
+  it("retains the generic algorithm policy for the Supabase provider", () => {
+    expect(loadAuthenticationProviderConfig({
+      AUTH_PROVIDER: "SUPABASE",
+      AUTH_JWT_ISSUER: "https://supabase.example.test/auth/v1",
+      AUTH_JWT_AUDIENCE: "api",
+      AUTH_JWKS_URI: "https://supabase.example.test/auth/v1/.well-known/jwks.json",
+    }).jwt.algorithms).toEqual(["RS256", "ES256"]);
   });
   it("fails closed for unknown provider", () => {
     expect(() => loadAuthenticationProviderConfig({ ...auth0, AUTH_PROVIDER: "BOTH" })).toThrow("AUTH_PROVIDER must be SUPABASE or AUTH0");

@@ -53,7 +53,8 @@ export function loadJwtAuthenticationConfig(
   );
 
   return {
-    issuer: issuer.replace(/\/$/, ""),
+    // JWT issuer identifiers are exact strings; preserve the trailing slash.
+    issuer,
     audience,
     jwksUri,
     algorithms: ["RS256", "ES256"],

@@ -14,5 +14,15 @@ export function loadAuthenticationProviderConfig(
   if (raw !== "SUPABASE" && raw !== "AUTH0") {
     throw new Error("AUTH_PROVIDER must be SUPABASE or AUTH0.");
   }
-  return { provider: raw, jwt: loadJwtAuthenticationConfig(environment) };
+  const jwt = loadJwtAuthenticationConfig(environment);
+
+  // Auth0 tenant discovery currently publishes RSA signing keys using RS256.
+  // Keep its accepted algorithm set narrower than the generic Supabase path.
+  return {
+    provider: raw,
+    jwt: {
+      ...jwt,
+      algorithms: raw === "AUTH0" ? ["RS256"] : jwt.algorithms,
+    },
+  };
 }

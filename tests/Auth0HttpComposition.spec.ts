@@ -5,6 +5,7 @@ import { JoseJwtVerifier } from "../src/infrastructure/authentication/JoseJwtVer
 import { Auth0RequestAuthenticator } from "../src/infrastructure/authentication/Auth0RequestAuthenticator.js";
 import { ExternalIdentityResolver, type ExternalIdentityRepository, type ActiveMembership } from "../src/infrastructure/authentication/external-identity.js";
 import { AuthenticationError } from "../src/infrastructure/authentication/errors.js";
+import { loadAuthenticationProviderConfig } from "../src/infrastructure/authentication/provider-config.js";
 
 const issuer = "https://dev-lhgi27ewkdcqtyek.us.auth0.com/";
 const audience = "https://api.nabuuma.com";
@@ -32,10 +33,13 @@ async function harness() {
     if (header.kid !== kid) throw new Error("unknown kid");
     return publicKey;
   };
-  const verifier = new JoseJwtVerifier({
-    issuer, audience, jwksUri: "https://synthetic.invalid/jwks",
-    algorithms: ["RS256"],
-  }, keySet);
+  const authConfig = loadAuthenticationProviderConfig({
+    AUTH_PROVIDER: "AUTH0",
+    AUTH_JWT_ISSUER: issuer,
+    AUTH_JWT_AUDIENCE: audience,
+    AUTH_JWKS_URI: "https://synthetic.invalid/jwks",
+  }).jwt;
+  const verifier = new JoseJwtVerifier(authConfig, keySet);
   const resolver = new ExternalIdentityResolver(new SyntheticRepository());
   const authenticator = new Auth0RequestAuthenticator(verifier, resolver);
   const app = Fastify({ logger: false });
@@ -84,6 +88,7 @@ describe("Auth0 provider-specific HTTP composition", () => {
   it.each([
     ["TARGET_CONFIG_SUPABASE_REJECTION", { iss: "https://mzfkamgfvxypakfkjdfs.supabase.co/auth/v1" }],
     ["wrong audience", { aud: "not-the-api" }],
+    ["issuer missing its required trailing slash", { iss: issuer.slice(0, -1) }],
     ["expired", { exp: 1 }],
     ["unknown KID", { kid: "untrusted-kid" }],
     ["missing subject", { sub: null }],
