@@ -1,5 +1,5 @@
 import type {
-  AcademyLesson,
+  AcademyLessonWithProgress,
   AcademyRepository,
 } from "../../domain/academy/index.js";
 import type { UUID } from "../../domain/competency/repositories/contracts.js";
@@ -20,7 +20,7 @@ export class ListAcademyLessonsUseCase {
   async execute(
     courseId: UUID,
     claims: TokenClaims,
-  ): Promise<AcademyLesson[]> {
+  ): Promise<AcademyLessonWithProgress[]> {
     return this.transactionManager.withTransaction(
       claims,
       async (context) =>

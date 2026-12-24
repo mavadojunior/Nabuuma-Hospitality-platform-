@@ -53,6 +53,7 @@ describe("Academy lesson progress use cases", () => {
       content: {},
       sequenceNumber: 1,
       isPublished: true,
+      progress: null,
     }];
 
     const repository = {

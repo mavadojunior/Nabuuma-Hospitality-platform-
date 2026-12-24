@@ -205,6 +205,7 @@ describe("Academy HTTP API", () => {
         content: {},
         sequenceNumber: 1,
         isPublished: true,
+        progress: null,
       },
     ];
 
