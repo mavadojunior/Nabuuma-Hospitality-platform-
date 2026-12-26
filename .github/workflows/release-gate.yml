@@ -298,6 +298,19 @@ jobs:
       - name: Run release suite and enforce zero skips
         run: npm run test:release:zero-skip
 
+      - name: Upload release test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-test-diagnostics-${{ github.run_id }}
+          path: |
+            .artifacts/release-test/latest-vitest.json
+            .artifacts/release-test/latest-summary.json
+            .artifacts/release-test/latest-stdout.log
+            .artifacts/release-test/latest-stderr.log
+          if-no-files-found: warn
+          retention-days: 14
+
   container:
     name: Production Container
     runs-on: ubuntu-latest
