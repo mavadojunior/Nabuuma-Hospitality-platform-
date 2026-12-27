@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  exportSPKI,
   generateKeyPair,
   SignJWT,
   type JWTVerifyGetKey,
@@ -276,6 +277,38 @@ describe("JoseJwtVerifier", () => {
       ).rejects.toBeInstanceOf(AuthenticationError);
     },
   );
+
+  it("rejects unsigned alg=none tokens", async () => {
+    const h = await createHarness();
+    const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const token = `${encode({ alg: "none", typ: "JWT" })}.${encode({
+      iss: config.issuer,
+      aud: config.audience,
+      sub: subject,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 300,
+    })}.`;
+
+    await expect(h.verifier.verify(token)).rejects.toBeInstanceOf(AuthenticationError);
+  });
+
+  it("rejects HS256 public-key confusion against the RS256 policy", async () => {
+    const { privateKey, publicKey } = await generateKeyPair("RS256");
+    const verifier = new JoseJwtVerifier(config, async () => publicKey);
+    const publicKeyText = await exportSPKI(publicKey);
+    const token = await new SignJWT({ organisation_id: organisationId, roles: ["LEARNER"] })
+      .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+      .setSubject(subject)
+      .setIssuer(config.issuer)
+      .setAudience(config.audience)
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(new TextEncoder().encode(publicKeyText));
+
+    // The attacker's HMAC signature uses only the public key material.
+    void privateKey;
+    await expect(verifier.verify(token)).rejects.toBeInstanceOf(AuthenticationError);
+  });
 
   it("rejects an algorithm outside the configured allowlist", async () => {
     const { privateKey, publicKey } =

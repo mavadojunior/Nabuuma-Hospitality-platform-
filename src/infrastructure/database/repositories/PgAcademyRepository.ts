@@ -4,6 +4,7 @@ import type {
   AcademyCourse,
   AcademyEnrolment,
   AcademyLesson,
+  AcademyLessonWithProgress,
   AcademyLessonProgress,
   AcademyRepository,
   SaveAcademyLessonProgressInput,
@@ -30,6 +31,21 @@ interface AcademyEnrolmentRow {
   status: "ACTIVE" | "COMPLETED" | "CANCELLED";
   enrolled_at: Date | string;
   completed_at: Date | string | null;
+}
+
+interface AcademyLessonWithProgressRow {
+  id: string;
+  organisation_id: string;
+  course_id: string;
+  stable_key: string;
+  title: string;
+  content: Record<string, unknown>;
+  sequence_number: number;
+  estimated_duration_minutes: number | null;
+  is_published: boolean;
+  progress_status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | null;
+  progress_percent: number | null;
+  progress_last_activity_at: Date | string | null;
 }
 
 interface AcademyLessonRow {
@@ -347,34 +363,61 @@ export class PgAcademyRepository implements AcademyRepository {
 
   async listPublishedLessons(
     courseId: UUID,
-  ): Promise<AcademyLesson[]> {
+  ): Promise<AcademyLessonWithProgress[]> {
     try {
       const result =
-        await this.context.client.query<AcademyLessonRow>(
+        await this.context.client.query<AcademyLessonWithProgressRow>(
           `
             SELECT
-              id,
-              organisation_id,
-              course_id,
-              stable_key,
-              title,
-              content,
-              sequence_number,
-              estimated_duration_minutes,
-              is_published
-            FROM nabuuma.academy_lessons
-            WHERE organisation_id = $1
-              AND course_id = $2
-              AND is_published = true
-            ORDER BY sequence_number ASC, id ASC
+              l.id,
+              l.organisation_id,
+              l.course_id,
+              l.stable_key,
+              l.title,
+              l.content,
+              l.sequence_number,
+              l.estimated_duration_minutes,
+              l.is_published,
+              p.status AS progress_status,
+              p.progress_percent,
+              p.last_activity_at AS progress_last_activity_at
+            FROM nabuuma.academy_lessons AS l
+            LEFT JOIN nabuuma.academy_lesson_progress AS p
+              ON p.organisation_id = l.organisation_id
+              AND p.learner_id = $3
+              AND p.course_id = l.course_id
+              AND p.lesson_id = l.id
+              AND EXISTS (
+                SELECT 1
+                FROM nabuuma.academy_enrolments AS e
+                WHERE e.organisation_id = p.organisation_id
+                  AND e.learner_id = p.learner_id
+                  AND e.course_id = p.course_id
+                  AND e.id = p.enrolment_id
+                  AND e.status IN ('ACTIVE', 'COMPLETED')
+              )
+            WHERE l.organisation_id = $1
+              AND l.course_id = $2
+              AND l.is_published = true
+            ORDER BY l.sequence_number ASC, l.id ASC
           `,
           [
             this.context.organisationId,
             courseId,
+            this.context.claims.subject,
           ],
         );
 
-      return result.rows.map(mapLesson);
+      return result.rows.map((row) => ({
+        ...mapLesson(row),
+        progress: row.progress_status === null
+          ? null
+          : {
+              status: row.progress_status,
+              progressPercent: row.progress_percent!,
+              lastActivityAt: timestamp(row.progress_last_activity_at!),
+            },
+      }));
     } catch (error) {
       throw mapPgError(error, "academy");
     }

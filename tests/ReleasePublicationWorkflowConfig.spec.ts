@@ -250,8 +250,8 @@ describe("release publication workflow", () => {
     const usesLines = contents.match(/^[ \t]*uses:[ \t]*[^\s#]+/gm) ?? [];
     const pinned = contents.match(/^[ \t]*uses:[ \t]*([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)@([0-9a-f]{40})[ \t]+#[ \t]+(v[0-9][^\s]*)[ \t]*$/gm) ?? [];
 
-    expect(usesLines).toHaveLength(27);
-    expect(pinned).toHaveLength(27);
+    expect(usesLines).toHaveLength(28);
+    expect(pinned).toHaveLength(28);
     expect(contents).toContain("actions/checkout@");
     expect(contents).toContain("actions/setup-go@");
     expect(contents).toContain("actions/setup-node@");

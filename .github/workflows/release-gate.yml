@@ -298,6 +298,19 @@ jobs:
       - name: Run release suite and enforce zero skips
         run: npm run test:release:zero-skip
 
+      - name: Upload release test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-test-diagnostics-${{ github.run_id }}
+          path: |
+            .artifacts/release-test/latest-vitest.json
+            .artifacts/release-test/latest-summary.json
+            .artifacts/release-test/latest-stdout.log
+            .artifacts/release-test/latest-stderr.log
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Verify disposable PostgreSQL backup and restore round-trip
         env:
           SOURCE_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55434/nabuuma_rls_test

@@ -112,7 +112,7 @@ const allowedDatabases = new Set([
 ]);
 
 const issuer =
-  "https://identity.example.test";
+  "https://identity.example.test/";
 
 const audience =
   "nabuuma-hospitality-mcp-postgres-test";

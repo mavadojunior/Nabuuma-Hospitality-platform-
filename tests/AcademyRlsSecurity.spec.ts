@@ -25,13 +25,20 @@ interface AcademyFixtures {
   userIds: readonly string[];
 }
 
-const pool = new Pool({
+const assertionPoolConfig = {
   host: process.env.PGHOST ?? "localhost",
   port: Number(process.env.PGPORT ?? 55432),
   database: process.env.PGDATABASE ?? "nabuuma_test",
   user: process.env.PGUSER,
   password: process.env.PGPASSWORD,
-});
+};
+
+const assertionPool = new Pool(assertionPoolConfig);
+const fixturePool = new Pool(
+  process.env.NABUUMA_TEST_ADMIN_DATABASE_URL
+    ? { connectionString: process.env.NABUUMA_TEST_ADMIN_DATABASE_URL }
+    : assertionPoolConfig,
+);
 
 async function beginRlsContext(
   client: PoolClient,
@@ -62,7 +69,7 @@ async function rollbackRlsContext(
 }
 
 async function seedFixtures(): Promise<AcademyFixtures> {
-  const client = await pool.connect();
+  const client = await fixturePool.connect();
 
   const tenantAOrganisationId = randomUUID();
   const tenantBOrganisationId = randomUUID();
@@ -371,7 +378,7 @@ async function seedFixtures(): Promise<AcademyFixtures> {
 async function cleanupFixtures(
   fixtures: AcademyFixtures,
 ): Promise<void> {
-  const client = await pool.connect();
+  const client = await fixturePool.connect();
 
   const organisationIds = [
     fixtures.tenantA.organisationId,
@@ -470,7 +477,7 @@ afterAll(async () => {
       await cleanupFixtures(fixtures);
     }
   } finally {
-    await pool.end();
+    await Promise.all([fixturePool.end(), assertionPool.end()]);
   }
 });
 
@@ -478,7 +485,7 @@ describe.skipIf(!runRlsIntegration)(
   "Academy RLS security",
   () => {
     it("allows a learner to read published curriculum in the active tenant", async () => {
-      const client = await pool.connect();
+      const client = await assertionPool.connect();
 
       try {
         await beginRlsContext(
@@ -508,7 +515,7 @@ describe.skipIf(!runRlsIntegration)(
     });
 
     it("hides curriculum from another tenant", async () => {
-      const client = await pool.connect();
+      const client = await assertionPool.connect();
 
       try {
         await beginRlsContext(
@@ -534,7 +541,7 @@ describe.skipIf(!runRlsIntegration)(
     });
 
     it("allows a learner to read their own enrolment and progress", async () => {
-      const client = await pool.connect();
+      const client = await assertionPool.connect();
 
       try {
         await beginRlsContext(
@@ -573,7 +580,7 @@ describe.skipIf(!runRlsIntegration)(
     });
 
     it("hides another learner's enrolment and progress in the same tenant", async () => {
-      const client = await pool.connect();
+      const client = await assertionPool.connect();
 
       try {
         await beginRlsContext(
@@ -609,7 +616,7 @@ describe.skipIf(!runRlsIntegration)(
     });
 
     it("allows a learner to update their own progress", async () => {
-      const client = await pool.connect();
+      const client = await assertionPool.connect();
 
       try {
         await beginRlsContext(
@@ -639,7 +646,7 @@ describe.skipIf(!runRlsIntegration)(
     });
 
     it("prevents another learner from updating progress in the same tenant", async () => {
-      const client = await pool.connect();
+      const client = await assertionPool.connect();
 
       try {
         await beginRlsContext(
@@ -669,7 +676,7 @@ describe.skipIf(!runRlsIntegration)(
     });
 
     it("rejects inserting progress for another tenant", async () => {
-      const client = await pool.connect();
+      const client = await assertionPool.connect();
 
       try {
         await beginRlsContext(
