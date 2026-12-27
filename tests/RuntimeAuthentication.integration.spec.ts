@@ -26,7 +26,7 @@ const allowedDatabases = new Set([
   "nabuuma_rls_test",
 ]);
 
-const issuer = "https://identity.example.test";
+const issuer = "https://identity.example.test/";
 const audience = "nabuuma-hospitality-test";
 const subject = "11111111-1111-4111-8111-111111111111";
 const organisationId =
